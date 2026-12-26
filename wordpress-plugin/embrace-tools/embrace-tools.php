@@ -97,3 +97,28 @@ add_action('wp_footer', function () {
     </dialog>
     <dialog class="embrace-dialog image-dialog" aria-label="Увеличенный пример журнала"><button type="button" class="dialog-close" aria-label="Закрыть">×</button><img alt=""><p></p></dialog>
 <?php });
+
+add_action('admin_notices', function () {
+    if (!current_user_can('manage_options') || get_option('embrace_seed_version')) return;
+    echo '<div class="notice notice-info"><p><b>Embrace:</b> сначала установите тему Embrace и плагин «редактор журналов», затем нажмите кнопку.</p><p><a class="button button-primary" href="' . esc_url(wp_nonce_url(admin_url('admin-post.php?action=embrace_install'), 'embrace_install')) . '">Установить сайт</a></p></div>';
+});
+add_action('admin_post_embrace_install', function () {
+    if (!current_user_can('manage_options')) wp_die('Нет доступа', 403);
+    check_admin_referer('embrace_install');
+    if (!wp_get_theme('embrace')->exists()) wp_die('Сначала загрузите тему Embrace.');
+    if (!function_exists('ej_install')) wp_die('Сначала активируйте плагин «Embrace — редактор журналов».');
+    if (function_exists('set_time_limit')) set_time_limit(300);
+    switch_theme('embrace');
+    ej_install();
+    require __DIR__ . '/setup/seed.php';
+    foreach (['hello-world' => 'post', 'sample-page' => 'page'] as $slug => $type) {
+        $p = get_page_by_path($slug, OBJECT, $type);
+        if ($p) wp_trash_post($p->ID);
+    }
+    update_option('default_comment_status', 'closed');
+    update_option('default_ping_status', 'closed');
+    update_option('users_can_register', 0);
+    flush_rewrite_rules();
+    wp_safe_redirect(home_url('/'));
+    exit;
+});

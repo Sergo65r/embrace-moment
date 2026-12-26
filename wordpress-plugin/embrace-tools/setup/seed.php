@@ -1,7 +1,7 @@
 <?php
 // One-time local setup. Never runs from a public web request.
-if (!defined('WP_CLI') || !WP_CLI) exit;
-if (get_option('embrace_seed_version') === '1.0') { WP_CLI::success('Content already installed; existing edits preserved.'); return; }
+defined('ABSPATH') || exit;
+if (get_option('embrace_seed_version') === '1.0') return;
 require_once ABSPATH . 'wp-admin/includes/file.php';
 require_once ABSPATH . 'wp-admin/includes/media.php';
 require_once ABSPATH . 'wp-admin/includes/image.php';
@@ -14,7 +14,7 @@ foreach ($data['files'] as $file) {
     else {
         $temporary=wp_tempnam(basename($file)); copy(__DIR__.'/assets/'.$file,$temporary);
         $id=media_handle_sideload(['name'=>basename($file),'tmp_name'=>$temporary],0);
-        if (is_wp_error($id)) { WP_CLI::error($file . ': ' . $id->get_error_message()); }
+        if (is_wp_error($id)) { wp_die(esc_html($file . ': ' . $id->get_error_message())); }
         update_post_meta($id,'_embrace_source',$file);
     }
     $media[$file] = ['id'=>$id,'url'=>wp_get_attachment_url($id)];
@@ -71,7 +71,7 @@ function epage($slug,$title,$content,$description='') {
     $args=['post_title'=>$title,'post_name'=>$slug,'post_content'=>$content,'post_excerpt'=>$description,'post_type'=>'page','post_status'=>'publish'];
     if ($page) $args['ID']=$page->ID;
     $id=wp_insert_post(wp_slash($args),true);
-    if (is_wp_error($id)) WP_CLI::error($id->get_error_message());
+    if (is_wp_error($id)) wp_die(esc_html($id->get_error_message()));
     update_post_meta($id,'_embrace_managed',1);
     return $id;
 }
@@ -133,4 +133,3 @@ update_option('embrace_messenger_icons',[
 ]);
 update_option('permalink_structure','/%postname%/');flush_rewrite_rules();
 update_option('embrace_seed_version','1.0');
-WP_CLI::success('Installed 10 editable pages, 4 journal layouts, 20 product cards and 31 media assets.');
